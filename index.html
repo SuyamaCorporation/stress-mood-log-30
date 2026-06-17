@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ストレス/気分 30日ログ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif; }
+  :focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
+  canvas { display: block; }
+</style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen">
+<header class="bg-slate-800 border-b border-slate-700 sticky top-0 z-10">
+  <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+    <h1 class="text-lg md:text-xl font-bold">ストレス/気分 30日ログ</h1>
+    <span class="text-xs text-slate-400">app688</span>
+  </div>
+</header>
+
+<main class="max-w-5xl mx-auto px-4 py-4 space-y-6">
+
+  <!-- Disclaimer -->
+  <section role="alert" class="bg-red-950 border-l-4 border-red-500 p-3 rounded">
+    <p class="font-bold text-red-300 text-sm">医学/心理助言ではありません</p>
+    <ul class="text-xs text-red-200 mt-1 list-disc pl-5 space-y-0.5">
+      <li>症状が継続/悪化する場合は専門医を受診してください</li>
+      <li>娯楽/記録補助用途のみ</li>
+      <li>診断・治療目的では使用しないでください</li>
+    </ul>
+  </section>
+
+  <!-- 入力 -->
+  <section class="bg-slate-800 rounded-lg border border-slate-700 p-4">
+    <h2 class="font-semibold mb-3 text-violet-300">記録入力</h2>
+    <form id="entry-form" class="grid grid-cols-1 md:grid-cols-6 gap-3" autocomplete="off">
+      <div>
+        <label for="f-date" class="text-xs text-slate-400 block mb-1">日付</label>
+        <input id="f-date" type="date" required class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="日付">
+      </div>
+      <div>
+        <label for="f-stress" class="text-xs text-slate-400 block mb-1">ストレス (1-10)</label>
+        <input id="f-stress" type="number" min="1" max="10" required class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="ストレス">
+      </div>
+      <div>
+        <label for="f-mood" class="text-xs text-slate-400 block mb-1">気分 (1-10)</label>
+        <input id="f-mood" type="number" min="1" max="10" required class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="気分">
+      </div>
+      <div>
+        <label for="f-sleep" class="text-xs text-slate-400 block mb-1">睡眠 (時間)</label>
+        <input id="f-sleep" type="number" min="0" max="24" step="0.1" required class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="睡眠時間">
+      </div>
+      <div>
+        <label for="f-memo" class="text-xs text-slate-400 block mb-1">メモ</label>
+        <input id="f-memo" type="text" maxlength="120" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="メモ">
+      </div>
+      <div class="flex items-end">
+        <button type="submit" class="w-full bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold rounded px-3 py-1.5">追加/更新</button>
+      </div>
+    </form>
+    <p class="text-xs text-slate-500 mt-2">同日付は上書き保存されます。</p>
+  </section>
+
+  <!-- サマリ -->
+  <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+    <div class="bg-slate-800 rounded-lg border border-slate-700 p-3">
+      <p class="text-xs text-slate-400">記録日数</p>
+      <p id="s-count" class="text-lg font-bold">0</p>
+    </div>
+    <div class="bg-slate-800 rounded-lg border border-slate-700 p-3">
+      <p class="text-xs text-slate-400">週次平均 ストレス</p>
+      <p id="s-stress-avg" class="text-lg font-bold text-rose-300">—</p>
+    </div>
+    <div class="bg-slate-800 rounded-lg border border-slate-700 p-3">
+      <p class="text-xs text-slate-400">週次平均 気分</p>
+      <p id="s-mood-avg" class="text-lg font-bold text-emerald-300">—</p>
+    </div>
+    <div class="bg-slate-800 rounded-lg border border-slate-700 p-3">
+      <p class="text-xs text-slate-400">週次平均 睡眠</p>
+      <p id="s-sleep-avg" class="text-lg font-bold text-sky-300">—</p>
+    </div>
+  </section>
+
+  <!-- グラフ -->
+  <section class="bg-slate-800 rounded-lg border border-slate-700 p-4">
+    <h2 class="font-semibold mb-3 text-violet-300">30日 折れ線（3軸色分け）</h2>
+    <div class="flex gap-4 text-xs mb-2">
+      <span class="text-rose-300">■ ストレス</span>
+      <span class="text-emerald-300">■ 気分</span>
+      <span class="text-sky-300">■ 睡眠 (時間)</span>
+    </div>
+    <div class="overflow-x-auto">
+      <canvas id="chart" width="900" height="280" aria-label="30日折れ線"></canvas>
+    </div>
+  </section>
+
+  <!-- ヒートマップ -->
+  <section class="bg-slate-800 rounded-lg border border-slate-700 p-4">
+    <h2 class="font-semibold mb-3 text-violet-300">気分ヒートマップ (30日)</h2>
+    <div id="heatmap" class="grid grid-cols-10 gap-1" aria-label="気分ヒートマップ"></div>
+    <p class="text-xs text-slate-500 mt-2">濃緑=10 (良好) → 暗灰=1 (低調) ・ 未記録=透明枠</p>
+  </section>
+
+  <!-- 一覧 + 操作 -->
+  <section class="bg-slate-800 rounded-lg border border-slate-700 p-4">
+    <div class="flex flex-wrap gap-2 items-center justify-between mb-3">
+      <h2 class="font-semibold text-violet-300">記録一覧 (新しい順)</h2>
+      <div class="flex gap-2">
+        <button id="btn-csv" class="bg-slate-700 hover:bg-slate-600 text-xs font-semibold rounded px-3 py-1.5">CSV 出力</button>
+        <button id="btn-clear" class="bg-red-700 hover:bg-red-600 text-xs font-semibold rounded px-3 py-1.5">全削除</button>
+      </div>
+    </div>
+    <div id="list" class="space-y-1 max-h-96 overflow-y-auto text-sm" aria-live="polite"></div>
+  </section>
+
+</main>
+
+<script>
+(function(){
+  'use strict';
+  const KEY = 'app688-stress-mood-log-30';
+
+  const $ = id => document.getElementById(id);
+  const todayISO = () => {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0,10);
+  };
+  function loadAll(){
+    try { return JSON.parse(localStorage.getItem(KEY) || '{}'); }
+    catch(e){ return {}; }
+  }
+  function saveAll(o){ localStorage.setItem(KEY, JSON.stringify(o)); }
+
+  $('f-date').value = todayISO();
+
+  $('entry-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const entry = {
+      stress: parseInt($('f-stress').value, 10),
+      mood: parseInt($('f-mood').value, 10),
+      sleep: parseFloat($('f-sleep').value),
+      memo: $('f-memo').value.trim()
+    };
+    if (!(entry.stress>=1 && entry.stress<=10) || !(entry.mood>=1 && entry.mood<=10) || !(entry.sleep>=0 && entry.sleep<=24)) return;
+    const all = loadAll();
+    all[$('f-date').value] = entry;
+    saveAll(all);
+    $('f-memo').value = '';
+    render();
+  });
+
+  $('btn-csv').addEventListener('click', () => {
+    const all = loadAll();
+    const rows = [['date','stress','mood','sleep_h','memo']];
+    Object.keys(all).sort().forEach(d => {
+      const e = all[d];
+      rows.push([d, e.stress, e.mood, e.sleep, (e.memo||'').replace(/[",\n]/g,' ')]);
+    });
+    const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `stress-mood-${todayISO()}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  $('btn-clear').addEventListener('click', () => {
+    if (!confirm('全記録を削除しますか？')) return;
+    saveAll({});
+    render();
+  });
+
+  function recent30Dates(){
+    const out = [];
+    const today = new Date();
+    for (let i=29; i>=0; i--){
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      out.push(d.toISOString().slice(0,10));
+    }
+    return out;
+  }
+
+  function render(){
+    const all = loadAll();
+    const dates = recent30Dates();
+    // 直近7日平均
+    const last7 = dates.slice(-7).map(d => all[d]).filter(Boolean);
+    const avg = (arr, k) => arr.length ? (arr.reduce((a,e)=>a+e[k],0) / arr.length) : null;
+    const fmt = v => v === null ? '—' : v.toFixed(1);
+    $('s-count').textContent = dates.filter(d => all[d]).length;
+    $('s-stress-avg').textContent = fmt(avg(last7, 'stress'));
+    $('s-mood-avg').textContent = fmt(avg(last7, 'mood'));
+    $('s-sleep-avg').textContent = fmt(avg(last7, 'sleep')) + (last7.length ? 'h' : '');
+
+    // list
+    const list = $('list');
+    list.innerHTML = '';
+    Object.keys(all).sort().reverse().forEach(d => {
+      const e = all[d];
+      const row = document.createElement('div');
+      row.className = 'flex items-center justify-between bg-slate-900 border border-slate-700 rounded px-2 py-1.5';
+      const safeMemo = (e.memo||'').replace(/[<>&]/g,'');
+      row.innerHTML = `<span class="text-xs"><span class="text-slate-400">${d}</span> S<span class="text-rose-300 font-semibold">${e.stress}</span> M<span class="text-emerald-300 font-semibold">${e.mood}</span> Z<span class="text-sky-300 font-semibold">${e.sleep}h</span> <span class="text-slate-300">${safeMemo}</span></span>`;
+      const btn = document.createElement('button');
+      btn.className = 'text-xs text-red-400 hover:text-red-300 ml-2';
+      btn.textContent = '削除';
+      btn.setAttribute('aria-label', '削除');
+      btn.addEventListener('click', () => {
+        const cur = loadAll();
+        delete cur[d];
+        saveAll(cur);
+        render();
+      });
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+
+    drawChart(dates, all);
+    drawHeatmap(dates, all);
+  }
+
+  function drawChart(dates, all){
+    const canvas = $('chart');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0,0,W,H);
+    const padL = 40, padR = 20, padT = 20, padB = 30;
+    // 左軸 1-10, 右軸 0-12h
+    ctx.strokeStyle = '#1e293b';
+    ctx.fillStyle = '#64748b';
+    ctx.font = '10px sans-serif';
+    for (let i=0; i<=5; i++){
+      const y = padT + (H - padT - padB) * i / 5;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+      const lv = 10 - 2*i;
+      ctx.fillText(String(lv), 8, y + 3);
+      const rv = (12 - (12/5)*i).toFixed(0);
+      ctx.fillText(String(rv) + 'h', W - padR + 2, y + 3);
+    }
+    const xStep = (W - padL - padR) / 29;
+    function line(key, color, max){
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
+      ctx.beginPath();
+      let started = false;
+      dates.forEach((d, i) => {
+        const e = all[d];
+        if (!e) return;
+        const v = e[key];
+        const x = padL + xStep * i;
+        const y = padT + (H - padT - padB) * (1 - v/max);
+        if (!started){ ctx.moveTo(x,y); started = true; }
+        else ctx.lineTo(x,y);
+      });
+      ctx.stroke();
+      dates.forEach((d, i) => {
+        const e = all[d];
+        if (!e) return;
+        const v = e[key];
+        const x = padL + xStep * i;
+        const y = padT + (H - padT - padB) * (1 - v/max);
+        ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI*2); ctx.fill();
+      });
+    }
+    line('stress', '#fb7185', 10);
+    line('mood', '#34d399', 10);
+    line('sleep', '#38bdf8', 12);
+    // x labels
+    ctx.fillStyle = '#94a3b8';
+    dates.forEach((l, i) => {
+      if (i % 5 === 0 || i === 29){
+        const x = padL + xStep * i;
+        ctx.fillText(l.slice(5), x - 12, H - 10);
+      }
+    });
+  }
+
+  function drawHeatmap(dates, all){
+    const wrap = $('heatmap');
+    wrap.innerHTML = '';
+    dates.forEach(d => {
+      const e = all[d];
+      const cell = document.createElement('div');
+      cell.className = 'h-8 rounded text-center text-[10px] flex items-center justify-center';
+      cell.title = d + (e ? ` 気分:${e.mood}` : ' 未記録');
+      if (e){
+        // green scale 1..10 → alpha 0.15..1.0
+        const a = 0.15 + 0.085 * (e.mood - 1);
+        cell.style.backgroundColor = `rgba(52, 211, 153, ${a.toFixed(2)})`;
+        cell.style.color = e.mood >= 6 ? '#052e1d' : '#ecfdf5';
+        cell.textContent = e.mood;
+      } else {
+        cell.style.border = '1px dashed #334155';
+        cell.style.color = '#475569';
+        cell.textContent = d.slice(8);
+      }
+      wrap.appendChild(cell);
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
